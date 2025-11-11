@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📚 Minha Coleção</title>
+<style>
+body { font-family: Arial, sans-serif; background: #f8f9fc; margin:0; padding:0; }
+header { background: #4e73df; color: white; padding: 20px; text-align:center; }
+main { max-width: 900px; margin: 20px auto; padding: 20px; background: white; border-radius: 10px; }
+input, textarea, button { width: 100%; margin: 5px 0; padding:10px; border-radius: 6px; }
+textarea { resize: vertical; }
+button { cursor: pointer; background: #1cc88a; color: white; border:none; }
+button:hover { background: #17a673; }
+.lista { display: grid; grid-template-columns: repeat(auto-fill,minmax(260px,1fr)); gap: 10px; margin-top:20px; }
+.item { background: #fff; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,0.1); overflow:hidden; display:flex; flex-direction:column; }
+.item img { width:100%; height:150px; object-fit:cover; }
+.item .info { padding:10px; flex-grow:1; }
+.item .botoes { display:flex; justify-content:space-between; padding:10px; }
+.item button { flex:1; margin:0 3px; }
+.editar { background:#f6c23e; color:white; }
+.editar:hover { background:#dda20a; }
+.excluir { background:#e74a3b; color:white; }
+.excluir:hover { background:#c0392b; }
+</style>
+</head>
+<body>
+
+<header><h1>📚 Sistema de Coleção</h1></header>
+
+<main>
+  <h2>Adicionar / Editar Item</h2>
+  <input type="hidden" id="idEdicao">
+  <input type="text" id="nome" placeholder="Nome do item">
+  <input type="text" id="categoria" placeholder="Categoria">
+  <textarea id="descricao" placeholder="Descrição"></textarea>
+  <input type="number" id="ano" placeholder="Ano">
+  <input type="number" id="valor" placeholder="Valor">
+  <input type="file" id="imagem" accept="image/*">
+  <button id="btnSalvar">💾 Salvar Item</button>
+
+  <div class="lista" id="lista"></div>
+</main>
+
+<script>
+let colecao = JSON.parse(localStorage.getItem("colecao")) || [];
+
+function salvarItem() {
+  const idEdicao = document.getElementById("idEdicao").value;
+  const nome = document.getElementById("nome").value.trim();
+  const categoria = document.getElementById("categoria").value.trim();
+  const descricao = document.getElementById("descricao").value.trim();
+  const ano = document.getElementById("ano").value;
+  const valor = document.getElementById("valor").value;
+  const imagemInput = document.getElementById("imagem");
+
+  if(!nome || !categoria){ alert("Preencha nome e categoria"); return; }
+
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const imagem = imagemInput.files[0] ? e.target.result : (idEdicao ? colecao.find(i => i.id==idEdicao).imagem : "");
+
+    const item = { 
+      id: idEdicao || Date.now().toString(), // ID como string
+      nome, categoria, descricao, ano, valor, imagem 
+    };
+
+    if(idEdicao) {
+      colecao = colecao.map(i => i.id==idEdicao ? item : i);
+    } else {
+      colecao.push(item);
+    }
+
+    localStorage.setItem("colecao", JSON.stringify(colecao));
+    limparCampos();
+    mostrarItens();
+  }
+
+  if(imagemInput.files[0]) reader.readAsDataURL(imagemInput.files[0]);
+  else reader.onload();
+}
+
+function limparCampos(){
+  document.getElementById("idEdicao").value="";
+  document.getElementById("nome").value="";
+  document.getElementById("categoria").value="";
+  document.getElementById("descricao").value="";
+  document.getElementById("ano").value="";
+  document.getElementById("valor").value="";
+  document.getElementById("imagem").value="";
+}
+
+function mostrarItens(){
+  const lista = document.getElementById("lista");
+  lista.innerHTML = "";
+
+  colecao.forEach(item=>{
+    const div = document.createElement("div");
+    div.className="item";
+
+    const img = document.createElement("img");
+    img.src = item.imagem || "";
+    div.appendChild(img);
+
+    const info = document.createElement("div");
+    info.className="info";
+    info.innerHTML = `<h3>${item.nome}</h3>
+      <p><b>Categoria:</b> ${item.categoria}</p>
+      ${item.descricao ? `<p>${item.descricao}</p>` : ""}
+      ${item.ano ? `<p><b>Ano:</b> ${item.ano}</p>` : ""}
+      ${item.valor ? `<p><b>Valor:</b> ${item.valor}</p>` : ""}`;
+    div.appendChild(info);
+
+    const botoes = document.createElement("div");
+    botoes.className="botoes";
+
+    const editarBtn = document.createElement("button");
+    editarBtn.className="editar"; 
+    editarBtn.textContent="✏️ Editar";
+    editarBtn.addEventListener("click",()=>editarItem(item.id));
+    botoes.appendChild(editarBtn);
+
+    const excluirBtn = document.createElement("button");
+    excluirBtn.className="excluir"; 
+    excluirBtn.textContent="🗑️ Excluir";
+    excluirBtn.addEventListener("click",()=>excluirItem(item.id));
+    botoes.appendChild(excluirBtn);
+
+    div.appendChild(botoes);
+    lista.appendChild(div);
+  });
+}
+
+function editarItem(id){
+  const item = colecao.find(i=>i.id===id);
+  if(!item) return;
+  document.getElementById("idEdicao").value=item.id;
+  document.getElementById("nome").value=item.nome;
+  document.getElementById("categoria").value=item.categoria;
+  document.getElementById("descricao").value=item.descricao;
+  document.getElementById("ano").value=item.ano;
+  document.getElementById("valor").value=item.valor;
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function excluirItem(id){
+  if(confirm("Tem certeza que deseja excluir?")){
+    colecao = colecao.filter(i=>i.id!==id);
+    localStorage.setItem("colecao", JSON.stringify(colecao));
+    mostrarItens();
+  }
+}
+
+document.getElementById("btnSalvar").addEventListener("click", salvarItem);
+
+// inicializar
+mostrarItens();
+</script>
+
+</body>
+</html>
